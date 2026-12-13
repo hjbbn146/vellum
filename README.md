@@ -14,8 +14,7 @@ Two iPhone utilities in one repository: **Vellum 1.3.4** (wallpapers, icons, sys
 
 | 文件 | 说明 | Notes |
 |---|---|---|
-| `Vellum-1.3.4.ipa` | 标准版，带隧道扩展，需要自己的证书/签名工具 | Full build with the tunnel extension |
-| `Vellum-1.3.4-free.ipa` | 免费 Apple ID 用，已去掉扩展（免费证书签不了扩展） | Stripped build for free Apple ID signing |
+| `Vellum-1.3.4.ipa` | 完整版（带隧道扩展），未签名；**必须改 Bundle ID** 后用自己的证书签 | Full build, unsigned; change the bundle id before signing |
 | `SigCheck-1.3-unsigned.ipa` | 签名查询，未签名，自己签 | Signing inspector, unsigned |
 
 > 两个 IPA 都是**未签名**的，必须自己签（全能签 / Sideloadly / TrollStore 等）。
@@ -93,8 +92,8 @@ system tweaks (AOD, developer mode, thermal/update control), LAN transfer, widge
 
 1. 卸载旧版（包名不变，覆盖安装也可以，但换签名后建议先卸载）
 2. 用全能签 / Sideloadly 签 `Vellum-1.3.4.ipa`
-3. **不要勾「修改 Bundle ID」** —— 改了之后签名身份与包名不一致，壁纸通道会被系统拒
-4. 免费 Apple ID 请签 `Vellum-1.3.4-free.ipa`（免费证书签不了扩展）
+3. **必须改 Bundle ID** —— 主 App、`.Tunnel`、`.PhotoWidget` 三个一起改，保持从属关系（例如 `com.你的名字.vellum` / `.Tunnel` / `.PhotoWidget`）
+4. **用改完包名的包重新签名再安装** —— 沿用原包名安装，交互式壁纸导入用不了（壁纸通道会校验「签名身份 = TeamID + 包名」）
 
 ---
 
