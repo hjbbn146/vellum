@@ -1,4 +1,4 @@
-# Vellum 1.3
+# Vellum 1.3.1
 
 这个目录**不放源码**，只放说明和下载入口。
 
@@ -7,15 +7,15 @@ Vellum 不开源，安装包在 Releases 里：
 
 | 文件 | 说明 |
 |---|---|
-| `Vellum-1.3.ipa` | 标准版，带隧道扩展 |
-| `Vellum-1.3-free.ipa` | 免费 Apple ID 用，已去掉扩展 |
+| `Vellum-1.3.1.ipa` | 标准版，带隧道扩展 |
+| `Vellum-1.3.1-free.ipa` | 免费 Apple ID 用，已去掉扩展 |
 
 两个都是未签名 IPA，自己签：
 
 1. 先卸载手机上的旧版（换签名后尤其要卸）
 2. 全能签 / Sideloadly 签对应那个包
 3. **不要勾「修改 Bundle ID」**——签名身份和包名不一致时，壁纸那条 XPC 会被系统直接断连
-4. 免费 Apple ID 只能签 `Vellum-1.3-free.ipa`
+4. 免费 Apple ID 只能签 `Vellum-1.3.1-free.ipa`
 
 ## 支持交互壁纸导入
 
