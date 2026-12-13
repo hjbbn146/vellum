@@ -1,0 +1,42 @@
+/*
+ Localizable.strings (English)
+ SigCheck 1.3 — follows the system language.
+ 中文原文就是 key，这里只放英文；查不到就回退中文，不会出现空行。
+ 说明：拼接出来的长句不走这张表，它们在代码里用 Lang.t(zh, en) 现算。
+*/
+
+"签名查询" = "SigCheck";
+"签名身份 application-identifier" = "Signing identity · application-identifier";
+"App 包名" = "Bundle ID";
+"签名里的 App ID" = "App ID in signature";
+"证书类型" = "Certificate type";
+"能力" = "Capabilities";
+"Siri 能力" = "Siri entitlement";
+"MCM 身份" = "MCM identity";
+"有" = "Yes";
+"没有" = "No";
+"签名证书权限" = "Signature entitlements";
+"展开" = "Expand";
+"收起" = "Collapse";
+"复制全部权限" = "Copy all entitlements";
+"全部权限已复制" = "All entitlements copied";
+"复制 App ID" = "Copy App ID";
+"App ID 已复制" = "App ID copied";
+"复制签名报告" = "Copy signing report";
+"重新读取" = "Read again";
+"结论" = "Verdict";
+"怎么看" = "How to read this";
+"群聊" = "Community";
+"反馈签名问题 · 拿最新版" = "Report issues · get the latest build";
+"关闭" = "Close";
+"已复制，剪贴板里只有这一个值" = "Copied — only this value is on the clipboard";
+"两边一致" = "Match";
+"两边不一致" = "Mismatch";
+"通配符 App ID —— SiriKit 不认" = "Wildcard App ID — SiriKit rejects it";
+"（读不到）" = "(unavailable)";
+"（未知）" = "(unknown)";
+"（无）" = "(none)";
+"读不到 entitlements —— 这份签名可能残缺，或者签的时候只注入了最小集合。" = "Cannot read entitlements — the signature may be broken, or only a minimal set was injected.";
+"App Store / TestFlight 签名" = "App Store / TestFlight";
+"企业 / AdHoc 签名（全能签一类）" = "Enterprise / Ad Hoc";
+"开发签名（个人团队 / 免费 Apple ID）" = "Development (personal team / free Apple ID)";
