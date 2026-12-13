@@ -43,9 +43,15 @@ Installers live in [Releases](https://github.com/hjbbn146/vellum/releases/latest
 - 内核直刷通道所依赖的第三方内核组件（`Sources/Bridge/KernelDirect/`）
 - Rust 核心 `AirliftFFC`（第三方 MIT 二进制）、界面资源、壁纸库资源、多语言字符串表
 
+`WallpaperInjection.swift` 的枚举里能看到全部四个写入方式的名称（兼容 / 完整 / 内置库 / 完整备份），
+但只有前两条的实现随源码公开 —— 后两条的实现在未公开的恢复刷链路里。枚举保留原样是为了让这份代码
+和线上安装包对得上，不是暗示它们也开源。
+
 Not open sourced, by design: the app shell and all feature/UI code, the restore-flash path
 (`builtinRestore` / `fullRestore`), the bundled blank wallpaper database asset, the third-party
 kernel components behind the kernel-direct channel, the AirliftFFC binary, and all UI assets.
+The injection-method enum still lists all four method names so this excerpt stays honest about
+the shipped build; only the first two are implemented here.
 
 ## 能直接编译吗 / Can it be built?
 
