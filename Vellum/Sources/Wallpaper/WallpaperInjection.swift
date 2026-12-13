@@ -201,20 +201,31 @@ enum WallpaperChannelPreference {
     /// ★ 老板 2026-12-12：「把兼容模式和完整模式里面的那些沙盒逃逸漏洞先禁用掉，
     /// 不是删除，只是禁用掉，然后用这个最新的沙盒逃逸漏洞（hotd0g）」。
     ///
-    /// 默认 **true（禁用）** —— 兼容模式 / 完整模式只跑 hotd0g 一条通道。
-    /// 旧通道（class-7 租约 / class-13 穿越 / 回环 / AirTraffic / 内核链）
-    /// 的枚举、原语、代码全部原样保留；这里只决定调度器要不要把它们放进队列。
+    /// ★ build292（老板 2026-12-13）：「现在不再限制那些通道了，但优先最新的
+    ///   hotd0g，然后按顺序排，QW 漏洞这些放进去。」
     ///
-    /// 设成 false = 老行为回来（hotd0g 第 1，旧通道按设备规则排在后面）。
-    /// 只在「hotd0g 在这台机器上不灵」时用，属于应急开关。
+    /// 所以默认改成 **false（不限制）**：hotd0g 永远排第 1，旧通道
+    /// （WorseQuery / class-13 / 付费证书 / 回环 / AirTraffic / 内核链）
+    /// 按设备规则排在后面，兼容模式失败即自动切下一条。
+    ///
+    /// 旧版（build254–291）默认是 true，会把队列锁成只用 hotd0g 一条。
+    /// 已经装过旧版的机器，UserDefaults 里可能留着 true —— 这里做一次性迁移
+    /// 把它清掉，让老用户也回到「不限制」；之后用户自己拨开关仍然有效。
     private static let legacyKey = "vellum.wallpaper.legacyEscapesDisabled"
+    private static let legacyMigratedKey = "vellum.wallpaper.channelAll.v2"
 
     static var legacyEscapesDisabled: Bool {
         get {
-            if let stored = UserDefaults.standard.object(forKey: legacyKey) as? Bool {
+            let defaults = UserDefaults.standard
+            if !defaults.bool(forKey: legacyMigratedKey) {
+                // 一次性迁移：旧版写进去的「禁用」不带到新版本。
+                defaults.removeObject(forKey: legacyKey)
+                defaults.set(true, forKey: legacyMigratedKey)
+            }
+            if let stored = defaults.object(forKey: legacyKey) as? Bool {
                 return stored
             }
-            return true
+            return false
         }
         set { UserDefaults.standard.set(newValue, forKey: legacyKey) }
     }
