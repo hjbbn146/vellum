@@ -14,8 +14,8 @@ Two iPhone utilities in one repository: **Vellum** (wallpapers, icons, system tw
 
 | 文件 | 说明 | Notes |
 |---|---|---|
-| `Vellum-1.3.ipa` | 标准版，带隧道扩展，需要自己的证书/签名工具 | Full build with the tunnel extension |
-| `Vellum-1.3-free.ipa` | 免费 Apple ID 用，已去掉扩展（免费证书签不了扩展） | Stripped build for free Apple ID signing |
+| `Vellum-1.3.1.ipa` | 标准版，带隧道扩展，需要自己的证书/签名工具 | Full build with the tunnel extension |
+| `Vellum-1.3.1-free.ipa` | 免费 Apple ID 用，已去掉扩展（免费证书签不了扩展） | Stripped build for free Apple ID signing |
 | `SigCheck-1.3-unsigned.ipa` | 签名查询，未签名，自己签 | Signing inspector, unsigned |
 
 > 两个 IPA 都是**未签名**的，必须自己签（全能签 / Sideloadly / TrollStore 等）。
@@ -23,7 +23,7 @@ Two iPhone utilities in one repository: **Vellum** (wallpapers, icons, system tw
 
 ---
 
-## Vellum 1.3
+## Vellum 1.3.1
 
 iPhone 上的「壁纸 + 图标 + 系统开关」工具。**不开源**，只发布编译好的安装包。
 
@@ -59,9 +59,9 @@ system tweaks (AOD, developer mode, thermal/update control), LAN transfer, widge
 ### 安装 / Install
 
 1. 卸载旧版（包名不变，覆盖安装也可以，但换签名后建议先卸载）
-2. 用全能签 / Sideloadly 签 `Vellum-1.3.ipa`
+2. 用全能签 / Sideloadly 签 `Vellum-1.3.1.ipa`
 3. **不要勾「修改 Bundle ID」** —— 改了之后签名身份与包名不一致，壁纸通道会被系统拒
-4. 免费 Apple ID 请签 `Vellum-1.3-free.ipa`（免费证书签不了扩展）
+4. 免费 Apple ID 请签 `Vellum-1.3.1-free.ipa`（免费证书签不了扩展）
 
 ---
 
