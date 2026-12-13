@@ -1,8 +1,8 @@
 # Vellum Tools
 
-iPhone 个性化工具集，两个 App 放在一个仓库里：**Vellum 1.3.2**（壁纸 / 图标 / 系统调整）与 **SigCheck 1.3 签名查询**（完全开源）。
+iPhone 个性化工具集，两个 App 放在一个仓库里：**Vellum 1.3.3**（壁纸 / 图标 / 系统调整）与 **SigCheck 1.3 签名查询**（完全开源）。
 
-Two iPhone utilities in one repository: **Vellum 1.3.2** (wallpapers, icons, system tweaks) and **SigCheck 1.3** (signing inspector, fully open source).
+Two iPhone utilities in one repository: **Vellum 1.3.3** (wallpapers, icons, system tweaks) and **SigCheck 1.3** (signing inspector, fully open source).
 
 [![Latest release](https://img.shields.io/github/v/release/hjbbn146/vellum?label=download)](https://github.com/hjbbn146/vellum/releases/latest)
 
@@ -14,8 +14,8 @@ Two iPhone utilities in one repository: **Vellum 1.3.2** (wallpapers, icons, sys
 
 | 文件 | 说明 | Notes |
 |---|---|---|
-| `Vellum-1.3.2.ipa` | 标准版，带隧道扩展，需要自己的证书/签名工具 | Full build with the tunnel extension |
-| `Vellum-1.3.2-free.ipa` | 免费 Apple ID 用，已去掉扩展（免费证书签不了扩展） | Stripped build for free Apple ID signing |
+| `Vellum-1.3.3.ipa` | 标准版，带隧道扩展，需要自己的证书/签名工具 | Full build with the tunnel extension |
+| `Vellum-1.3.3-free.ipa` | 免费 Apple ID 用，已去掉扩展（免费证书签不了扩展） | Stripped build for free Apple ID signing |
 | `SigCheck-1.3-unsigned.ipa` | 签名查询，未签名，自己签 | Signing inspector, unsigned |
 
 > 两个 IPA 都是**未签名**的，必须自己签（全能签 / Sideloadly / TrollStore 等）。
@@ -23,7 +23,7 @@ Two iPhone utilities in one repository: **Vellum 1.3.2** (wallpapers, icons, sys
 
 ---
 
-## Vellum 1.3.2
+## Vellum 1.3.3
 
 iPhone 上的「壁纸 + 图标 + 系统开关」工具。**部分开源**：壁纸写入的「兼容模式 / 完整模式」链路公开在 [`Vellum/`](Vellum/)，其余模块只发布编译好的安装包。
 
@@ -44,6 +44,17 @@ An iPhone tool for wallpapers, icons and system toggles. **Partially open source
 - CarPlay wallpapers: cropped to the head-unit size, replaces the cache in place
 - Carrier folder: pick a folder in Files as the carrier for the spoofed host path
 - Channel self-check: connect → warm-up → container → grant → library type → real write probe
+
+### 1.3.3 修了什么 / What changed in 1.3.3
+
+「**第一次能导入，第二次报没有权限保存到 PRBPosterExtensionDataStore**」：
+取权回来的 `ok` 只说明「daemon 给了 wrapper」，不代表这一层写得动。一条只读的
+wrapper、或签在父目录而不递归的扩展，会让自检显示「可读写」、真正建文件时才 513。
+
+- **可写复核**：判「已覆盖」从只问 `R_OK` 改为 `R_OK + W_OK`；不可写就不算覆盖，重新取权
+- **假覆盖作废 + 重试**：写入被拒时作废覆盖记录、重新签一次再写；还不行就逐层往上改签（最多 3 层）
+- **修正错原语**：建完壁纸库目录后又走回旧的 `bad_query`（hotd0g 单通道模式下必然 -6/-3），改为按当前通道取权
+- **载体自愈**：载体记录还在但文件夹被删了，自动重建，不再带着空载体硬跑
 
 ### 1.3.2 修了什么 / What changed in 1.3.2
 
@@ -68,9 +79,9 @@ system tweaks (AOD, developer mode, thermal/update control), LAN transfer, widge
 ### 安装 / Install
 
 1. 卸载旧版（包名不变，覆盖安装也可以，但换签名后建议先卸载）
-2. 用全能签 / Sideloadly 签 `Vellum-1.3.2.ipa`
+2. 用全能签 / Sideloadly 签 `Vellum-1.3.3.ipa`
 3. **不要勾「修改 Bundle ID」** —— 改了之后签名身份与包名不一致，壁纸通道会被系统拒
-4. 免费 Apple ID 请签 `Vellum-1.3.2-free.ipa`（免费证书签不了扩展）
+4. 免费 Apple ID 请签 `Vellum-1.3.3-free.ipa`（免费证书签不了扩展）
 
 ---
 
@@ -149,9 +160,9 @@ use at your own risk. Do not use it against devices you do not own.
 | blobswap | rooootdev | hotd0g `interruptionHandler` 与连接生命周期处理的行为依据 | — |
 | Erosion | Erosion 作者 | 「调整 → Mobile」各项的行为参考，未使用其代码或资源 | 保留所有权利 |
 
-还要谢群里那几位反复装、反复报日志的朋友：1.3.1 / 1.3.2 这几处「全新安装没有缓存就认不出容器」的问题，都是照着你们发回的自检诊断定位出来的。
+还要谢群里那几位反复装、反复报日志的朋友：1.3.1 / 1.3.2 / 1.3.3 这几处「全新安装没有缓存就认不出容器」的问题，都是照着你们发回的自检诊断定位出来的。
 
 Thanks to everyone who kept installing and sending back diagnostics — the container-lookup fixes
-in 1.3.1 and 1.3.2 came straight from those reports.
+in 1.3.1–1.3.3 came straight from those reports.
 
 各组件来源、修改说明与无担保条款另见 [`Vellum/NOTICE.md`](Vellum/NOTICE.md) 与 [`Vellum/LICENSES/`](Vellum/LICENSES/)。
