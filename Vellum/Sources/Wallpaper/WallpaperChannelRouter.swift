@@ -1016,6 +1016,19 @@ enum Hotd0g {
         return !bm.isEmpty
     }
 
+    /// ★ build291：载体记录还在，不代表那个文件夹还在。
+    ///
+    /// 手动选的载体是「文件」里的某个文件夹，用户清理空间时很容易被删掉。
+    /// 载体一旦不存在，`fp:` 的相对基准就落在空处：daemon 依旧回 token、
+    /// 自检依旧绿灯，真正建 / 拷文件时才报没有写入权限。
+    /// 路径为空（自动载体没记路径）时返回 true —— 交给 `autoCarrierIfNeeded` 决定。
+    static func carrierStillExists() -> Bool {
+        let path = carrierPath
+        guard !path.isEmpty else { return true }
+        var isDir: ObjCBool = false
+        return FileManager.default.fileExists(atPath: path, isDirectory: &isDir) && isDir.boolValue
+    }
+
     /// 存用户选的文件夹，并立刻交给 C 层。
     ///
     /// 为什么一定要用户选：blobswap 的 `AppState` 在没有载体时直接拒绝出 token
@@ -1380,6 +1393,17 @@ enum Hotd0g {
         if !hasCarrier {
             let auto = autoCarrierIfNeeded()
             lines.append("载体：\(auto ? "自动建立 \(carrierPath)" : "自动建立失败（需要手动选一个文件夹）")")
+        } else if !carrierStillExists() {
+            // ★ build291：载体**记录**还在，但那个文件夹已经被删掉 / 挪走。
+            //   这时穿越用的相对基准落在不存在的路径上 —— daemon 照样回 token、
+            //   自检照样绿灯，真正写文件时才 513。第一次导入成功、之后文件夹被
+            //   清理过的机器，第二次导入就是死在这一步。
+            let stale = carrierPath
+            clearCarrierFolder()
+            let auto = autoCarrierIfNeeded()
+            lines.append("载体：原记录 \(stale) 已不存在，"
+                         + (auto ? "已重建自动载体 \(carrierPath)" : "重建失败（请手动选一个文件夹）"))
+            DiagLog.append("hotd0g: 载体失效重建 stale=\(stale) auto=\(auto)")
         } else {
             lines.append("载体：\(carrierPath)")
         }
@@ -1535,9 +1559,32 @@ enum Hotd0g {
 
     /// 缓存只说明「签过」，真正能不能访问还得问一次文件系统 ——
     /// extension 是按路径签的，个别系统版本只对字面路径生效（不递归）。
+    ///
+    /// ★ build291：必须同时问**可写**。
+    ///
+    /// 旧判据只有 `R_OK`，于是「只读的 wrapper」或「签在父目录、对这一层不递归」
+    /// 这两种扩展都被当成「已覆盖」→ `grant()` 直接回 `reuse`、根本不重新签 →
+    /// 自检显示「可读写」，真正建/拷文件时变成 `NSFileWriteNoPermission`（513）。
+    /// 这就是「第一次导入成功、第二次失败」的入口：第一次是真签的那轮，
+    /// 第二次命中这份假缓存。写一次（`W_OK`）才是不含糊的判据。
     private static func isCovered(_ path: String) -> Bool {
         guard coveringRoot(path) != nil else { return false }
-        return access(path, R_OK) == 0
+        return access(path, R_OK) == 0 && access(path, W_OK) == 0
+    }
+
+    /// ★ build291：作废「覆盖这条路径」的记录，逼下一次 `grant()` 真去签一遍。
+    ///
+    /// 写入被拒（413/513）或探针写不进时调用。删除父级 root 是有意的：
+    /// 覆盖记录本来就是「签过这一片」，既然这片签了却写不动，它就不该继续生效。
+    static func forgetGrant(_ rawPath: String) {
+        let path = normalize(rawPath)
+        guard !path.isEmpty else { return }
+        lock.lock()
+        let before = grantedRoots.count
+        grantedRoots.removeAll { path == $0 || path.hasPrefix($0 + "/") }
+        let after = grantedRoots.count
+        lock.unlock()
+        DiagLog.append("hotd0g: 作废覆盖记录 \(path)（\(before) → \(after) 条），下次重新取权")
     }
 
     // MARK: 取值
