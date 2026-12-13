@@ -1,0 +1,81 @@
+name: Build SigCheck unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: |
+          set -euo pipefail
+          XC="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -v beta | sort -V | tail -1)"
+          if [ -z "$XC" ]; then
+            XC="$(ls -d /Applications/Xcode*.app | grep -v beta | sort -V | tail -1)"
+          fi
+          echo "Using $XC"
+          sudo xcode-select -s "$XC"
+          xcodebuild -version
+          echo "iOS SDK: $(xcrun --sdk iphoneos --show-sdk-version)"
+
+      - name: Compile
+        run: |
+          set -euo pipefail
+          SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
+          mkdir -p build
+          xcrun -sdk iphoneos swiftc \
+            -O -whole-module-optimization \
+            -target arm64-apple-ios15.0 \
+            -sdk "$SDK" \
+            -parse-as-library \
+            Sources/SigCheckApp.swift \
+            Sources/ContentView.swift \
+            Sources/SigningProbe.swift \
+            Sources/Lang.swift \
+            -framework SwiftUI \
+            -framework UIKit \
+            -framework WebKit \
+            -framework Security \
+            -framework CoreFoundation \
+            -o build/SigCheck
+          file build/SigCheck
+          echo "--- linked frameworks ---"
+          otool -L build/SigCheck | head -12
+          echo "--- SecTask symbols ---"
+          nm -u build/SigCheck | grep -i sectask || true
+
+      - name: Package unsigned IPA
+        run: |
+          set -euo pipefail
+          APP=build/Payload/SigCheck.app
+          rm -rf build/Payload
+          mkdir -p "$APP"
+          cp build/SigCheck "$APP/SigCheck"
+          chmod +x "$APP/SigCheck"
+          cp Info.plist "$APP/Info.plist"
+          cp "Resources/AppIcon60x60@2x.png" "$APP/"
+          cp "Resources/AppIcon60x60@3x.png" "$APP/"
+          # 1.3：英文/中文语言包原样拷进 bundle，路径必须是 <lang>.lproj/
+          cp -R Sources/en.lproj "$APP/"
+          echo "--- localizations ---"
+          ls -R "$APP/en.lproj"
+          echo "--- Info.plist ---"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$APP/Info.plist"
+          ls -l "$APP"
+          ( cd build && zip -qry SigCheck-unsigned.ipa Payload )
+          ls -lh build/SigCheck-unsigned.ipa
+          unzip -l build/SigCheck-unsigned.ipa | head -20
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SigCheck-ipa
+          path: build/SigCheck-unsigned.ipa
+          if-no-files-found: error
