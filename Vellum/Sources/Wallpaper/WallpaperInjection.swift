@@ -12,6 +12,8 @@
 //
 
 import Foundation
+// build291：写权限复核要用 POSIX access(2)（R_OK / W_OK）。
+import Darwin
 
 // MARK: - Method
 
@@ -537,25 +539,42 @@ enum DirectWallpaperStore {
             let why = lastFailure.isEmpty ? "拿不到容器权限" : lastFailure
             return "失败：\(why)"
         }
-        let store = storeURL(containerPath: trimmed)
+        var store = storeURL(containerPath: trimmed)
         var isDir: ObjCBool = false
         guard FileManager.default.fileExists(atPath: store.path, isDirectory: &isDir),
               isDir.boolValue else {
             return "失败：容器里没有 PRBPosterExtensionDataStore（\(store.path)）"
         }
+
+        if let pass = runWriteProbe(in: store) { return "通过（\(pass)）" }
+
+        // ★ build291：第一轮写不进别急着判死。
+        //   绝大多数「第一次能导、第二次导不进」的机器，这一轮失败不是真的没权限，
+        //   而是覆盖记录不实（只读 wrapper / 父目录扩展不递归）。作废记录、
+        //   对壁纸库根重新签一次，再写一遍。
+        DiagLog.append("probe: 第一轮写入被拒，作废覆盖记录后重试 -> \(store.path)")
+        Hotd0g.forgetGrant(store.path)
+        _ = grantAccess(to: store.path)
+        store = storeURL(containerPath: trimmed)
+        if let pass = runWriteProbe(in: store) { return "通过（重新取权后写入 \(pass)）" }
+
+        return "失败：目录可读但写不进（wrapper 没带写权限，或扩展不递归到这一层）"
+    }
+
+    /// 真写一个探针文件、读回、再删掉。成功返回描述，失败返回 nil（原因进 DiagLog）。
+    private static func runWriteProbe(in store: URL) -> String? {
         let probe = store.appendingPathComponent(".vellum-write-probe-\(getpid())")
         let payload = Data("vellum-probe".utf8)
         do {
             try payload.write(to: probe, options: .atomic)
             let readBack = (try? Data(contentsOf: probe)) ?? Data()
             try? FileManager.default.removeItem(at: probe)
-            guard readBack == payload else {
-                return "失败：写入后读回不一致（写入 \(payload.count) B，读回 \(readBack.count) B）"
-            }
-            return "通过（写入 \(payload.count) B、读回一致，探针已删除）"
+            guard readBack == payload else { return nil }
+            return "写入 \(payload.count) B、读回一致，探针已删除"
         } catch {
             try? FileManager.default.removeItem(at: probe)
-            return "失败：\(error.localizedDescription)"
+            DiagLog.append("probe: 写入失败 \(error.localizedDescription) -> \(store.path)")
+            return nil
         }
     }
 
@@ -819,17 +838,17 @@ enum DirectWallpaperStore {
         let hotd0gPath = WallpaperChannelRouter.active == .hotd0g
             || (WallpaperChannelRouter.active == nil && Hotd0g.hotd0gReady)
         if hotd0gPath {
-            let grant = Hotd0g.grant(target)
-            DiagLog.append("hotd0g-grant: \(target) ok=\(grant.ok) stage=\(grant.stage) — \(grant.detail)")
+            let outcome = hotd0gGrantCovering(target)
+            DiagLog.append("hotd0g-grant: \(target) ok=\(outcome.ok) via=\(outcome.via) — \(outcome.detail)")
             lock.lock()
-            if grant.ok {
+            if outcome.ok {
                 grantedContainers.insert(target)
                 lastFailure = ""
             } else {
-                lastFailure = grant.detail
+                lastFailure = outcome.detail
             }
             lock.unlock()
-            return grant.ok
+            return outcome.ok
         }
         lock.lock()
         // 当前租约已经覆盖这个路径（同一容器或它下面）→ 直接算通过。
@@ -893,6 +912,72 @@ enum DirectWallpaperStore {
         lastFailure = ""
         lock.unlock()
         return true
+    }
+
+    /// ★ build291：hotd0g 取权 + **可写复核**。
+    ///
+    /// 为什么要复核：`Hotd0g.grant` 回的 `ok` 只代表「daemon 给了 wrapper / 目标能
+    /// open」，不代表这个进程写得动**这一层**。真机上两种假阳性都见过：
+    ///
+    ///   ① 扩展只带了 `app-sandbox.read`，`access(R_OK)` 通过、`access(W_OK)` 不过；
+    ///   ② 扩展签在父目录上，对子目录不递归（只有那一条字面路径可用）。
+    ///
+    /// 两者的表现完全一样：自检写「可读写」，真正建目录 / 拷文件时报
+    /// `NSFileWriteNoPermission`。第一次导入之所以能成，是因为那一轮扩展是真签的；
+    /// 第二次命中「已覆盖」的假缓存就直接复用，于是必挂 —— 这就是
+    /// 「个别用户第一次成功、再导就不行」的成因。
+    ///
+    /// 复核不过就作废覆盖记录逼它真签一次；还不过就对上层（最多 3 层，
+    /// 到壁纸库根为止）各签一次，因为扩展通常至少覆盖到那一级。
+    private static func hotd0gGrantCovering(_ target: String) -> (ok: Bool, via: String, detail: String) {
+        let first = Hotd0g.grant(target, timeout: 3)
+        if first.ok && isWritable(target) {
+            return (true, "self", first.detail)
+        }
+
+        // 第一轮「说通了但写不动」→ 作废记录，强制重新签。
+        Hotd0g.forgetGrant(target)
+        let second = Hotd0g.grant(target, timeout: 3)
+        if second.ok && isWritable(target) {
+            return (true, "retry", second.detail)
+        }
+
+        for parent in coverCandidates(for: target) {
+            let g = Hotd0g.grant(parent, timeout: 2.5)
+            if g.ok && isWritable(target) {
+                return (true, "parent:\(parent)", g.detail)
+            }
+        }
+
+        let detail = second.detail.isEmpty ? first.detail : second.detail
+        return (false, "none",
+                detail.isEmpty ? "目标不可写（wrapper 不带写权限，或扩展不递归到这一层）" : detail)
+    }
+
+    /// 由深到浅的「该改签哪一层」候选（最多 4 层，绝不签到大根）。
+    private static func coverCandidates(for path: String) -> [String] {
+        var out: [String] = []
+        var url = URL(fileURLWithPath: path)
+        for _ in 0..<3 {
+            url = url.deletingLastPathComponent()
+            let p = url.path
+            guard p.count > 1,
+                  p != "/private/var", p != "/private", p != "/" else { break }
+            out.append(p)
+        }
+        return out
+    }
+
+    /// 这一层**现在**能不能建 / 删条目。
+    /// 目录存在 → 直接问 W_OK；目录还不存在（要建）→ 问父目录 W_OK。
+    private static func isWritable(_ path: String) -> Bool {
+        let p = actual(path)
+        var isDir: ObjCBool = false
+        if FileManager.default.fileExists(atPath: p, isDirectory: &isDir) {
+            return access(p, W_OK) == 0
+        }
+        let parent = (p as NSString).deletingLastPathComponent
+        return access(parent, W_OK) == 0
     }
 
     /// 建立租约并返回**可访问的**容器路径；失败返回 nil。
@@ -1095,13 +1180,51 @@ enum DirectWallpaperStore {
         destinationName: String,
         bucket: PosterBucket = .descriptors
     ) throws {
-        let fm = FileManager.default
         let targetDirectory = bucketURL(
             containerPath: containerPath,
             generation: generation,
             extensionID: extensionID,
             bucket: bucket
         )
+
+        try prepareWritableDirectory(targetDirectory, containerPath: containerPath)
+
+        let destination = targetDirectory.appendingPathComponent(destinationName, isDirectory: true)
+        do {
+            try copyDescriptor(descriptorURL, to: destination)
+        } catch {
+            // ★ build291：写入被拒时**不要**直接当失败。
+            //
+            //   假阳性（只读 wrapper / 父目录扩展不递归）只有真写一次才暴露：
+            //   第一次导入时扩展是真签的，能写；之后命中「已覆盖」缓存的那一轮
+            //   就报 513、然后被当成通道失败回退隧道 —— 用户看到的就是
+            //   「第一次能导、第二次导不进去」。这里作废覆盖记录、重新取权，再写一遍。
+            DiagLog.append("install: 写入被拒（\(error.localizedDescription)），重新取权后重试")
+            Hotd0g.forgetGrant(targetDirectory.path)
+            try prepareWritableDirectory(targetDirectory, containerPath: containerPath, force: true)
+            try copyDescriptor(descriptorURL, to: destination)
+        }
+    }
+
+    /// 拷贝一份 descriptor 目录（先删同名的旧条目）。
+    private static func copyDescriptor(_ source: URL, to destination: URL) throws {
+        let fm = FileManager.default
+        if fm.fileExists(atPath: destination.path) {
+            try fm.removeItem(at: destination)
+        }
+        try fm.copyItem(at: source, to: destination)
+    }
+
+    /// 确保目标目录存在且**确实写得动**。
+    private static func prepareWritableDirectory(
+        _ targetDirectory: URL,
+        containerPath: String,
+        force: Bool = false
+    ) throws {
+        let fm = FileManager.default
+        if force {
+            Hotd0g.forgetGrant(targetDirectory.path)
+        }
 
         // Match the proven direct path: grant the concrete descriptor folder
         // when it already exists. Only fall back to the container root when
@@ -1110,17 +1233,19 @@ enum DirectWallpaperStore {
             guard grantAccess(to: containerPath) else {
                 throw DirectWriteError.accessDenied
             }
-            try fm.createDirectory(at: targetDirectory, withIntermediateDirectories: true)
+            try? fm.createDirectory(at: targetDirectory, withIntermediateDirectories: true)
             // fix62：这一路也是壁纸直写，跟着当前通道走，别偷偷换回默认原语。
-            _ = BadQuery.grantAccess(atPath: targetDirectory.path,
-                                     channel: WallpaperChannelRouter.active)
+            //
+            // ★ build291：以前这里直接调 `BadQuery.grantAccess` —— 在 hotd0g
+            //   单通道模式下等于把原语换回 class-7/13，iOS 26/27 上必然 -6/-3，
+            //   目录建出来了也照样写不进。改回 `grantAccess`，让它按当前通道选
+            //   （hotd0g 就签 hotd0g，老通道才走 bad_query）。
+            _ = grantAccess(to: targetDirectory.path)
         }
 
-        let destination = targetDirectory.appendingPathComponent(destinationName, isDirectory: true)
-        if fm.fileExists(atPath: destination.path) {
-            try fm.removeItem(at: destination)
+        if !isWritable(targetDirectory.path) {
+            DiagLog.append("install: 目标目录仍不可写 -> \(targetDirectory.path)")
         }
-        try fm.copyItem(at: descriptorURL, to: destination)
     }
 
     static func remove(
@@ -1143,7 +1268,19 @@ enum DirectWallpaperStore {
             try FileManager.default.removeItem(at: target)
             return true
         } catch {
-            return !FileManager.default.fileExists(atPath: target.path)
+            // ★ build291：删除同样是写操作，假覆盖在这里一样会露头。
+            //   重签一次再删，删不掉才作罢。
+            let parent = target.deletingLastPathComponent().path
+            Hotd0g.forgetGrant(parent)
+            guard grantAccess(to: parent) || grantAccess(to: containerPath) else {
+                return !FileManager.default.fileExists(atPath: target.path)
+            }
+            do {
+                try FileManager.default.removeItem(at: target)
+                return true
+            } catch {
+                return !FileManager.default.fileExists(atPath: target.path)
+            }
         }
     }
 
