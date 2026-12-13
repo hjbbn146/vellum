@@ -215,8 +215,9 @@ struct WallpaperChannelView: View {
                 }
             )) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("允许旧沙盒逃逸兜底")
-                    Text(legacyOff ? "已禁用（代码保留，未删除）" : "已放开：hotd0g 之后仍会依次试旧通道")
+                    Text("允许多通道依次尝试")
+                    Text(legacyOff ? "已关闭：只跑 hotd0g 一条"
+                                   : "已放开（默认）：hotd0g 第 1，失败自动切 WorseQuery / class-13 等旧通道")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
@@ -228,7 +229,7 @@ struct WallpaperChannelView: View {
                     legacyOff = WallpaperChannelPreference.legacyEscapesDisabled
                     legacyIsDefault = true
                 } label: {
-                    Label("恢复默认（只跑 hotd0g）", systemImage: "arrow.uturn.backward")
+                    Label("恢复默认（hotd0g 优先，其余按序）", systemImage: "arrow.uturn.backward")
                 }
             }
 
