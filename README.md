@@ -1,8 +1,8 @@
 # Vellum Tools
 
-iPhone 个性化工具集，两个 App 放在一个仓库里：**Vellum**（壁纸 / 图标 / 系统调整，闭源发布）与 **SigCheck 签名查询**（完全开源）。
+iPhone 个性化工具集，两个 App 放在一个仓库里：**Vellum 1.3.2**（壁纸 / 图标 / 系统调整）与 **SigCheck 1.3 签名查询**（完全开源）。
 
-Two iPhone utilities in one repository: **Vellum** (wallpapers, icons, system tweaks — closed source, binary releases only) and **SigCheck** (signing inspector — fully open source).
+Two iPhone utilities in one repository: **Vellum 1.3.2** (wallpapers, icons, system tweaks) and **SigCheck 1.3** (signing inspector, fully open source).
 
 [![Latest release](https://img.shields.io/github/v/release/hjbbn146/vellum?label=download)](https://github.com/hjbbn146/vellum/releases/latest)
 
@@ -14,8 +14,8 @@ Two iPhone utilities in one repository: **Vellum** (wallpapers, icons, system tw
 
 | 文件 | 说明 | Notes |
 |---|---|---|
-| `Vellum-1.3.1.ipa` | 标准版，带隧道扩展，需要自己的证书/签名工具 | Full build with the tunnel extension |
-| `Vellum-1.3.1-free.ipa` | 免费 Apple ID 用，已去掉扩展（免费证书签不了扩展） | Stripped build for free Apple ID signing |
+| `Vellum-1.3.2.ipa` | 标准版，带隧道扩展，需要自己的证书/签名工具 | Full build with the tunnel extension |
+| `Vellum-1.3.2-free.ipa` | 免费 Apple ID 用，已去掉扩展（免费证书签不了扩展） | Stripped build for free Apple ID signing |
 | `SigCheck-1.3-unsigned.ipa` | 签名查询，未签名，自己签 | Signing inspector, unsigned |
 
 > 两个 IPA 都是**未签名**的，必须自己签（全能签 / Sideloadly / TrollStore 等）。
@@ -23,11 +23,11 @@ Two iPhone utilities in one repository: **Vellum** (wallpapers, icons, system tw
 
 ---
 
-## Vellum 1.3.1
+## Vellum 1.3.2
 
-iPhone 上的「壁纸 + 图标 + 系统开关」工具。**不开源**，只发布编译好的安装包。
+iPhone 上的「壁纸 + 图标 + 系统开关」工具。**部分开源**：壁纸写入的「兼容模式 / 完整模式」链路公开在 [`Vellum/`](Vellum/)，其余模块只发布编译好的安装包。
 
-An iPhone tool for wallpapers, icons and system toggles. **Closed source** — binary releases only.
+An iPhone tool for wallpapers, icons and system toggles. **Partially open source**: the wallpaper write path behind compatibility / full mode lives in [`Vellum/`](Vellum/); everything else ships as binaries only.
 
 ### 支持交互壁纸导入 / Interactive wallpaper import
 
@@ -45,6 +45,15 @@ An iPhone tool for wallpapers, icons and system toggles. **Closed source** — b
 - Carrier folder: pick a folder in Files as the carrier for the spoofed host path
 - Channel self-check: connect → warm-up → container → grant → library type → real write probe
 
+### 1.3.2 修了什么 / What changed in 1.3.2
+
+新系统（27.x RC）上「hotd0g 显示可用、却报缺少 PosterBoard 容器路径」的那一类失败：
+
+- 新增 **store-scan**：`fsgetpath` 按 inode 反查 `PRBPosterExtensionDataStore`，再由 store 路径回溯容器根 —— 这条定位路不需要读权限，绕开 `readdir`、containermanagerd 与 LaunchServices
+- 库类型判据放宽：不再「认不出 SQLite 就一票否决」，写得动 + 目录在就算候选，排序改为 live 优先 → mtime → 条目数
+- 壁纸库目录**只在确认存在时才缓存**，修掉「没权限时把错误路径永久缓存」的隐性 bug
+- 自检页新增 **「容器路径（手动）」**：粘贴旧路径 → 校验并使用 / 复制当前路径 / 清空缓存
+
 ### 其它功能 / Other features
 
 - **图标工坊**：搜索已安装 App 的 bundle id，直接换桌面图标
@@ -59,9 +68,25 @@ system tweaks (AOD, developer mode, thermal/update control), LAN transfer, widge
 ### 安装 / Install
 
 1. 卸载旧版（包名不变，覆盖安装也可以，但换签名后建议先卸载）
-2. 用全能签 / Sideloadly 签 `Vellum-1.3.1.ipa`
+2. 用全能签 / Sideloadly 签 `Vellum-1.3.2.ipa`
 3. **不要勾「修改 Bundle ID」** —— 改了之后签名身份与包名不一致，壁纸通道会被系统拒
-4. 免费 Apple ID 请签 `Vellum-1.3.1-free.ipa`（免费证书签不了扩展）
+4. 免费 Apple ID 请签 `Vellum-1.3.2-free.ipa`（免费证书签不了扩展）
+
+---
+
+## Vellum 开源范围 / Open-source scope
+
+| 已公开 | 未公开 |
+|---|---|
+| 兼容模式 / 完整模式的调度（`WallpaperChannelRouter`） | App 主体、界面与全部其它业务模块 |
+| 版本自适应写入方案（`WallpaperInjection`） | 内置库导入 / 完整备份导入（恢复刷链路） |
+| 容器定位四途径（`PosterBoardContainer`） | 内置空白壁纸库资产 |
+| 安装账本、写入器、PosterBoard 刷新、自检页 | 内核直刷所依赖的第三方内核组件 |
+| class-7 / class-13 与 hotd0g 的原语实现 | AirliftFFC 二进制核心与所有资源文件 |
+
+这份源码是**可审计的实现节选，不能独立编译**成安装包。两种模式的差别、11 条通道与原语、容器定位的四种途径，见 [`Vellum/Docs/modes-zh.md`](Vellum/Docs/modes-zh.md)。
+
+This is an auditable excerpt, not a buildable project. See [`Vellum/Docs/modes-zh.md`](Vellum/Docs/modes-zh.md) for how the two modes and the channel registry work.
 
 ---
 
@@ -88,7 +113,7 @@ Source: **[SigCheck/](SigCheck/)** · MIT · built on GitHub Actions with plain 
 | 签名身份 = TeamID + App ID | 与 `CFBundleIdentifier` 一字不差 | siriactionsd 直接断连，任何路径都超时 |
 | App ID | 显式（不是 `TEAM.*`） | SiriKit 不认通配符，hotd0g 必被拒 |
 | Siri 能力 `com.apple.developer.siri` | 有 | daemon 门口就被拒；免费 Apple ID 个人团队永远没有 |
-| MCM 身份 `com.apple.mobile.MobileHouseArrest` | 有（可替代 Siri） | 只剩 siriactionsd 一条路，覆盖不到别的 App 的壁纸库 |
+| MCM 身份 `com.apple.MobileHouseArrest` | 有（可替代 Siri） | 只剩 siriactionsd 一条路，覆盖不到别的 App 的壁纸库 |
 
 ---
 
@@ -106,3 +131,27 @@ Source: **[SigCheck/](SigCheck/)** · MIT · built on GitHub Actions with plain 
 
 For personal use on your own devices only. Signing, injection and system tweaks can break a device —
 use at your own risk. Do not use it against devices you do not own.
+
+---
+
+## 致谢 / Credits
+
+这个项目站在一串别人的肩膀上。下面每一条都是真正进到代码里（或作为行为依据）的上游工作：
+
+| 上游 / Upstream | 作者 / Author | 用在哪 / Used for | 许可 |
+|---|---|---|---|
+| AirCard-iOS | Johnny Franks | 配对、AFC / AirTraffic 注入、PosterBoard 通道与 SwiftUI 界面基座 | MIT |
+| 3105（酷卡） | 3105 作者 | `bad_query` containermanager 原语（C 实现）与行为知识 | GPL-3.0 |
+| hotd0g | Simon Münch（lostfnm） | `siriactionsd` 书签解析 + PhotosFileProvider / LocalStorage 穿越的沙盒逃逸 | GPL-3.0 |
+| idevice | Jackson Coxson | 设备通信 C 库 `libidevice_ffi.a` 与头文件 | MIT |
+| Locus | ChrisMack32 及贡献者 | 虚拟定位会话、地图选点、路线与摇杆逻辑 | MIT |
+| kexploit / 内核读写链 | opa334 | 内核直刷通道（仅 iOS 17–18.7.1、XS–16） | GPL-3.0 |
+| blobswap | rooootdev | hotd0g `interruptionHandler` 与连接生命周期处理的行为依据 | — |
+| Erosion | Erosion 作者 | 「调整 → Mobile」各项的行为参考，未使用其代码或资源 | 保留所有权利 |
+
+还要谢群里那几位反复装、反复报日志的朋友：1.3.1 / 1.3.2 这几处「全新安装没有缓存就认不出容器」的问题，都是照着你们发回的自检诊断定位出来的。
+
+Thanks to everyone who kept installing and sending back diagnostics — the container-lookup fixes
+in 1.3.1 and 1.3.2 came straight from those reports.
+
+各组件来源、修改说明与无担保条款另见 [`Vellum/NOTICE.md`](Vellum/NOTICE.md) 与 [`Vellum/LICENSES/`](Vellum/LICENSES/)。
